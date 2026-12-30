@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<title>ORBITAL COMMAND — Map (Recorded)</title>
+<style>
+  /* ===== Wardroom3 v5 design tokens — copied from the real interface ===== */
+  :root{
+    --bg:#05070f; --panel:rgba(11,17,32,.88); --panel2:rgba(14,22,40,.97); --line:#1b2a4a;
+    --cyan:#00e5ff; --violet:#b44fff; --green:#22e58c; --amber:#ffb020; --gold:#C9A227;
+    --red:#ff5566; --text:#cfe3ff; --ink2:#e6f3ff; --dim:#6b84b0;
+    --amber-bg:#3a2a00; --amber-tx:#ffcf5c;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #0c1a3a 0%, var(--bg) 70%);
+    color:var(--text); font-family:system-ui,sans-serif; font-size:17px; line-height:1.4;
+    height:100vh; height:100dvh; overflow:hidden; display:flex; flex-direction:column;
+  }
+  button{font:inherit; cursor:pointer;}
+  button:active{transform:scale(.97);}
+  [hidden]{display:none !important;}
+
+  /* honesty banner — always visible, top of the column, above everything */
+  #banner{flex:0 0 auto; z-index:200; min-height:40px; display:flex; align-items:center; justify-content:center;
+    text-align:center; background:var(--amber-bg); color:var(--amber-tx); font-weight:700;
+    letter-spacing:.04em; font-size:15px; padding:6px 8px; border-bottom:2px solid var(--gold);}
+
+  /* ===== header deck — mirrors his control deck ===== */
+  #deck{flex:0 1 auto; min-height:0; max-height:38dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    display:flex; flex-direction:column; gap:5px; padding:6px 8px 7px;
+    border-bottom:1px solid var(--line); background:var(--panel2);}
+  #logoRow{display:flex; align-items:center; gap:8px;}
+  .logo{font-weight:800; letter-spacing:2px; color:var(--cyan); font-size:14px; white-space:nowrap;}
+  .logo span{color:var(--violet);}
+  .badge{font-size:9px; padding:3px 7px; border-radius:5px; background:rgba(0,229,255,.1);
+    border:1px solid var(--cyan); color:var(--cyan); white-space:nowrap; letter-spacing:1px;}
+  .badge.rec{margin-left:auto; border-color:var(--amber); color:var(--amber); background:rgba(255,176,32,.08);}
+  #deckStatus{font-size:13px; line-height:1.3; color:var(--ink2); font-weight:650;}
+  #voiceRow{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  #voiceBtn{min-height:48px; padding:8px 14px; border-radius:10px; font-size:12px; font-weight:700;
+    background:rgba(201,162,39,.15); border:1px solid var(--gold); color:var(--gold); letter-spacing:.5px;}
+  #voiceBtn.off{background:var(--panel); border-color:var(--line); color:var(--dim);}
+  #motionBtn{min-height:48px; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:600;
+    background:var(--panel); border:1px solid var(--line); color:var(--text);}
+  #voiceNote{font-size:12px; color:#ff8fa8; line-height:1.3; flex:1; min-width:180px;}
+  /* OFF run panel — his three dots + state + meta */
+  #runPanel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px 12px;}
+  #runHead{display:flex; align-items:center; gap:10px;}
+  #runDots{color:#3d4c6e; letter-spacing:3px; font-size:12px;}
+  #runState{color:var(--amber); font-weight:800; font-size:15px; letter-spacing:1px;}
+  #runStage{font-size:14px; font-weight:650; color:#fff; line-height:1.35; margin-top:2px;}
+  #runMeta{font-size:12.5px; color:#9fd8ff; margin-top:3px; line-height:1.35;}
+  /* gold map strip — his view description bar */
+  #mapStrip{display:block; width:100%; text-align:left; min-height:48px; padding:8px 12px;
+    background:rgba(255,176,32,.06); border:1px solid var(--amber); border-radius:10px;
+    color:var(--amber); font-size:13px; font-weight:600;}
+  /* chips rows — CIVILIZATION / FILTER · All / BIG-BRAIN FLEETS, EDGE / TB */
+  .chipRow{display:flex; gap:8px; align-items:stretch;}
+  .chipRow.between{justify-content:space-between;}
+  .wchip{min-height:48px; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:700;
+    letter-spacing:.5px; background:var(--panel); border:1px solid var(--line); color:var(--text); white-space:nowrap;}
+  .wchip.teal{border-color:#0e7c86; color:#7fe7ef;}
+  .wchip.goldline{border-color:var(--gold); color:#ffd98a;}
+  .wchip.greenline{border-color:var(--green); color:var(--green);}
+  .wchip[aria-pressed="true"]{background:rgba(0,229,255,.15); color:var(--cyan); border-color:var(--cyan);}
+  #filterBtn{flex:1; min-height:52px; padding:10px 12px; border-radius:12px; font-size:16px; font-weight:800;
+    letter-spacing:1px; background:rgba(201,162,39,.12); border:2px solid var(--gold); color:#ffd98a;}
+  #filterBtn[aria-pressed="true"]{background:rgba(201,162,39,.3); color:#fff;}
+
+  /* ===== main views ===== */
+  main{flex:1; min-height:0; position:relative;}
+  .view{display:none; position:absolute; inset:0; flex-direction:column; overflow:hidden;}
+  .view.on{display:flex;}
+  .scroll{overflow-y:auto; flex:1; min-height:0; padding:10px; -webkit-overflow-scrolling:touch;}
+  .sect{font-size:11px; letter-spacing:1.5px; color:var(--cyan); margin:12px 0 6px; font-weight:700; text-transform:uppercase;}
+  .empty{color:var(--dim); font-size:14px; text-align:center; padding:24px 16px; line-height:1.5;}
+
+  /* ===== the star map — dots + labels on elliptical orbits ===== */
+  #stage{position:absolute; inset:0; overflow:hidden; touch-action:manipulation;
+    background:radial-gradient(ellipse 90% 70% at 50% 50%, #0a1834 0%, #05070f 75%);}
+  #stars{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  .orbitGuide{position:absolute; border:1px solid rgba(107,132,176,.28); border-radius:50%;
+    transform:translate(-50%,-50%); pointer-events:none;}
+  .node{position:absolute; transform:translate(-50%,-50%); background:none; border:none; padding:6px;
+    display:flex; flex-direction:column; align-items:center; gap:2px; z-index:3;}
+  .node .dot{border-radius:50%; flex:none;}
+  .node .lab{font-size:9px; line-height:1.1; letter-spacing:.08em; color:var(--text); text-align:center;
+    text-transform:uppercase; text-shadow:0 1px 3px #000, 0 0 6px #000; max-width:96px; pointer-events:none; font-weight:600;}
+  .node.center .lab{font-size:10.5px; color:#ffd98a; font-weight:800;}
+  .node.dim{opacity:.14; filter:grayscale(.85);}
+  .node.hl .dot{outline:2px solid var(--amber); outline-offset:2px;}
+  .node.hl .lab{color:var(--amber);}
+  .node.selected .dot{outline:2px solid #fff; outline-offset:2px;}
+  .node.sealed .lab{color:#5f7194;}
+  .marker{position:absolute; transform:translate(-50%,-50%); background:none; border:none; padding:6px; z-index:2;
+    display:flex; flex-direction:column; align-items:center; gap:1px;}
+  .marker .mdot{font-size:11px; line-height:1; color:var(--cyan); text-shadow:0 0 8px rgba(0,229,255,.9);}
+  .marker .mlab{font-size:8px; letter-spacing:.08em; color:#9fd8ff; text-transform:uppercase;
+    text-shadow:0 1px 3px #000; pointer-events:none;}
+  #motionNote{position:absolute; left:10px; bottom:72px; z-index:4; color:var(--dim); font-size:11px;
+    max-width:62%; line-height:1.3; text-shadow:0 1px 3px #000;}
+  #fab{position:absolute; right:12px; bottom:78px; z-index:60; width:56px; height:56px; border-radius:50%;
+    background:var(--amber); border:2px solid #ffd98a; color:#14100a; font-size:30px; font-weight:800;
+    box-shadow:0 6px 20px rgba(0,0,0,.6);}
+  /* map bottom bar — his counters + TALK TO AGENTS */
+  #mapBar{position:absolute; left:0; right:0; bottom:0; z-index:50; display:flex; align-items:center; gap:8px;
+    padding:7px 10px; background:var(--panel2); border-top:1px solid var(--line);}
+  #counters{flex:1; font-size:12.5px; color:var(--text); line-height:1.3; font-variant-numeric:tabular-nums;}
+  #talkBtn{min-height:48px; padding:9px 14px; border-radius:10px; font-size:12.5px; font-weight:700;
+    background:rgba(0,229,255,.08); border:1px solid var(--cyan); color:var(--cyan); white-space:nowrap;}
+
+  /* ===== generic panels & cards (his .card / #pSheet language) ===== */
+  .panel{background:var(--panel2); border:1px solid var(--cyan); border-radius:12px; padding:12px;}
+  .panel h2{margin:0 0 6px; font-size:17px; color:var(--ink2);}
+  .panel h3{margin:12px 0 5px; font-size:11px; letter-spacing:1.5px; color:var(--cyan); text-transform:uppercase;}
+  .panel p{font-size:15px;}
+  .closeRow{display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap;}
+  .bigbtn{min-height:48px; padding:10px 16px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); font-weight:600; font-size:14px;}
+  .bigbtn.primary{border-color:var(--cyan); color:var(--cyan); background:rgba(0,229,255,.08);}
+  .bigbtn.goldb{border-color:var(--gold); color:#ffd98a; background:rgba(201,162,39,.12);}
+  .statusLine{color:var(--dim); font-size:13.5px;}
+  .meta{font-size:12.5px; color:var(--dim); margin-top:4px; line-height:1.5;}
+  .st{font-size:9px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--dim);
+    font-weight:700; white-space:nowrap; letter-spacing:.5px;}
+  .st.working{color:var(--green);} .st.traveling{color:var(--cyan);} .st.blocked{color:var(--red);}
+  .st.queued{color:var(--amber);} .st.sealed{color:#8fa2c4;}
+
+  /* the ONE filter window */
+  #filterPanel{position:fixed; top:52px; left:8px; right:8px; z-index:120; max-width:620px; margin:0 auto;
+    max-height:calc(100dvh - 190px); overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.75);}
+  #filterPanel input[type="search"]{width:100%; min-height:48px; font:inherit; font-size:15px; padding:11px;
+    border-radius:10px; border:1px solid var(--line); background:#0a1322; color:var(--text);}
+  #filterPanel input[type="search"]:focus{outline:none; border-color:var(--cyan);}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+  .chip{min-height:48px; padding:8px 14px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); font-weight:600; font-size:13.5px;}
+  .chip[aria-pressed="true"]{background:rgba(0,229,255,.15); color:var(--cyan); border-color:var(--cyan);}
+  #filterCount{color:var(--dim); font-size:13px; margin-top:10px;}
+
+  /* planet card — his bottom sheet */
+  #card{position:fixed; left:8px; right:8px; bottom:96px; z-index:110; max-width:620px; margin:0 auto;
+    max-height:calc(100dvh - 200px); overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.75);}
+  #card .cardImg{width:100%; height:150px; object-fit:cover; border-radius:10px; border:1px solid var(--line);}
+  #card .cardGlobe{width:100%; height:104px; border-radius:10px; border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; font-weight:700; letter-spacing:.06em; color:#ffd98a;
+    background:radial-gradient(circle at 35% 30%, #33507e 0%, #16294f 55%, #0a1730 100%);}
+  #card .cardGlobe.sealed{background:radial-gradient(circle at 35% 30%, #23252c 0%, #101116 60%, #05060a 100%); color:#aab;}
+  #card .row1{display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px;}
+  #card .pname{font-size:16px; font-weight:700; color:#fff;}
+  .prod{margin:5px 0; padding:9px 10px; background:var(--panel); border:1px solid var(--line); border-radius:10px;}
+  .prod b{color:var(--ink2); font-size:14.5px;} .prod span{color:var(--dim); font-size:12.5px;}
+  .sigRow{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .sig{font-size:11.5px; padding:4px 10px; border-radius:999px; border:1px solid #33507e; color:var(--dim);}
+  .dots{display:flex; gap:6px; align-items:center; margin:6px 0 2px;}
+  .dotk{width:16px; height:16px; border-radius:50%; border:2px solid var(--gold);}
+  .dotk.full{background:var(--gold);}
+  .dotKey{font-size:12px; color:var(--dim);}
+  .noteItem{padding:6px 10px; background:var(--panel); border-radius:8px; margin:4px 0; font-size:14px;}
+
+  /* agents roster */
+  .acard{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:11px 12px; margin-bottom:8px;
+    width:100%; text-align:left; color:var(--text); display:block;}
+  .acard .row1{display:flex; justify-content:space-between; align-items:center; gap:6px;}
+  .acard .aname{font-size:15px; font-weight:700; color:#fff;}
+
+  /* feed — his .ev language */
+  .ev{font-size:13.5px; padding:7px 10px; border-left:3px solid var(--line); margin-bottom:6px;
+    background:rgba(14,22,40,.5); border-radius:0 6px 6px 0; line-height:1.45; word-break:break-word;}
+  .ev .ts{color:var(--dim); margin-right:6px; font-size:9px; letter-spacing:.5px;}
+  .ev.t-tele{border-color:var(--cyan); color:#bfeeff;}
+  .ev.t-prod{border-color:var(--violet); color:#dcc2ff;}
+  .ev.t-art{border-color:var(--green); color:#b8f5d9;}
+
+  /* chat — his .msg language */
+  #chatHead{display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--panel);}
+  #chatHead h2{flex:1; font-size:16px; color:var(--ink2);}
+  #chatLog{display:flex; flex-direction:column; padding:12px; overflow-y:auto; flex:1; min-height:0;}
+  .msg{max-width:85%; padding:10px 12px; border-radius:12px; font-size:15px; line-height:1.45;
+    margin-bottom:8px; word-break:break-word; background:var(--panel2); border:1px solid var(--line); align-self:flex-start;}
+  .msg .who{font-size:9px; color:var(--cyan); margin-bottom:3px; font-weight:700; letter-spacing:.5px;}
+  .msg p{margin:0;}
+  .msg.you{background:rgba(0,229,255,.12); border:1px solid rgba(0,229,255,.3); align-self:flex-end;}
+  .msg.sys{align-self:center; background:transparent; border-style:dashed; color:var(--dim); text-align:center; font-size:13px;}
+  #chatTools{display:flex; gap:8px; flex-wrap:wrap; padding:0 10px 8px;}
+  #chatTools .bigbtn{flex:1; min-width:64px;}
+  #chatBar{display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); background:var(--panel);}
+  #chatBar input{flex:1; min-height:48px; font:inherit; font-size:15px; padding:11px; border-radius:10px;
+    border:1px solid var(--line); background:#0a1322; color:var(--text);}
+  #chatBar input:focus{outline:none; border-color:var(--cyan);}
+
+  /* add sheet */
+  #addSheet{position:fixed; left:8px; right:8px; bottom:96px; z-index:115; max-width:620px; margin:0 auto;
+    box-shadow:0 12px 40px rgba(0,0,0,.75);}
+  #addSheet textarea{width:100%; min-height:76px; font:inherit; font-size:15px; padding:11px; border-radius:10px;
+    border:1px solid var(--line); background:#0a1322; color:var(--text);}
+  #addSheet .rowBtns{display:flex; gap:8px; margin-top:10px;}
+  #addSheet .rowBtns .bigbtn{flex:1;}
+
+  footer{flex:0 0 auto; padding:5px 12px; color:var(--dim); font-size:11.5px; text-align:center;
+    background:var(--panel2); border-top:1px solid var(--line);}
+
+  /* ===== bottom tab bar — his navigation, verbatim ===== */
+  nav#tabbar{flex:0 0 auto; display:flex; border-top:1px solid var(--line); background:var(--panel2);
+    padding-bottom:env(safe-area-inset-bottom); z-index:130;}
+  nav#tabbar button{flex:1; min-width:0; min-height:52px; overflow-wrap:anywhere; background:none; border:none;
+    color:var(--dim); font-size:10px; padding:8px 0 7px; display:flex; flex-direction:column; gap:3px;
+    align-items:center; font-weight:600; letter-spacing:.5px;}
+  nav#tabbar button .ic{font-size:18px; line-height:1;}
+  nav#tabbar button.on{color:var(--cyan);}
+</style>
+</head>
+<body>
+  <div id="banner" role="note">RECORDED DATA · SIMULATED REPLAY — NOT LIVE</div>
+
+  <div id="deck">
+    <div id="logoRow">
+      <div class="logo">ORBITAL <span>COMMAND</span></div>
+      <span class="badge">SOLAR MAP</span>
+      <span class="badge rec">RECORDED VIEW</span>
+    </div>
+    <div id="deckStatus">Work is off. Start Work begins it. Recorded view only: 1 recorded scenario (OC-HQ-REC-001, complete), 0 real sales recorded.</div>
+    <div id="voiceRow">
+      <button id="voiceBtn" aria-pressed="true" aria-label="Voice on or off. One tap changes it.">🔊 VOICE ON</button>
+      <button id="motionBtn" aria-pressed="true" aria-label="Pause or resume planet motion">⏸ MOTION</button>
+      <span id="voiceNote" hidden>⚠ This browser has no speech voice. The exact words are below.</span>
+    </div>
+    <div id="runPanel" role="status" aria-label="Orbital run indication, recorded state">
+      <div id="runHead"><span id="runDots">●●●</span><span id="runState">OFF</span></div>
+      <div id="runStage">Autonomous work is off. Start Work begins it. The simulation tick below is separate.</div>
+      <div id="runMeta">• Simulation tick 1055 (recorded replay) · Last work: tick 1055 — Run complete (scenario OC-HQ-REC-001)</div>
+    </div>
+    <button id="mapStrip" aria-label="Map. The star map of all seventeen planets. Tap a planet or a ship to hear about it.">✕ Map. The star map of all seventeen planets. Tap a planet or a ship to hear about it.</button>
+    <div class="chipRow">
+      <button class="wchip teal" id="chipCiv" aria-pressed="false">🏙 CIVILIZATION</button>
+      <button id="filterBtn" aria-pressed="false" aria-label="Open the tracking filter">🔍 FILTER · All</button>
+      <button class="wchip goldline" id="chipFleets" aria-pressed="false">🚀 BIG-BRAIN FLEETS</button>
+    </div>
+    <div class="chipRow between">
+      <button class="wchip goldline" id="chipEdge" aria-pressed="false">📴 EDGE · Normal</button>
+      <button class="wchip greenline" id="chipTB" aria-pressed="false">🧩 TB + · 0</button>
+    </div>
+  </div>
+
+  <main>
+    <section class="view on" id="v-map" aria-label="Map — the star map of all seventeen planets">
+      <div id="stage" aria-label="Solar system stage: Command HQ at the center, sixteen planets on elliptical orbit rings, plus the unassigned Forge World art"></div>
+      <p id="motionNote">The planets revolve for presentation only — motion is a view, never proof of work. Every label, feed entry and chat line on this page is recorded data.</p>
+      <button id="fab" aria-label="Add a note or task">+</button>
+      <div id="mapBar">
+        <div id="counters"></div>
+        <button id="talkBtn">💬 TALK TO AGENTS</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-agents" aria-label="Agents — the recorded roster">
+      <div class="scroll">
+        <div class="sect">Agents — recorded roster</div>
+        <p class="statusLine" style="margin-bottom:8px;">Names, home planets and maker/checker credits from the Dec 15, 2026 production index. Tap an agent to hear about them.</p>
+        <div id="agentList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-chat" aria-label="Chat — Thought Line">
+      <div id="chatHead">
+        <h2>💬 Chat — Thought Line</h2>
+        <button class="bigbtn" id="chatClose" aria-label="Back to the map">← Map</button>
+      </div>
+      <p class="statusLine" style="padding:8px 12px 0;">Recorded demo thread with Command HQ Sparks. Local only — nothing is sent anywhere.</p>
+      <div id="chatLog" aria-live="polite"></div>
+      <div id="chatTools">
+        <button class="bigbtn" id="toolSpeak">🔊 Speak</button>
+        <button class="bigbtn" id="toolAdd">＋ Add</button>
+        <button class="bigbtn" id="toolPic">📷 Picture</button>
+        <button class="bigbtn" id="toolTrash">🗑 Trash</button>
+      </div>
+      <div id="chatBar">
+        <input type="text" id="chatInput" placeholder="Type to the Thought Line…" aria-label="Type a chat message">
+        <button class="bigbtn primary" id="chatSend" aria-label="Send chat message">➤</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-feed" aria-label="Feed — the latest recorded events across the universe">
+      <div class="scroll">
+        <div class="sect">Feed — recorded events</div>
+        <p class="statusLine" style="margin-bottom:8px;">Recorded entries only — production index facts (Dec 15, 2026), art records (Dec 13 / 29, 2026) and the Command HQ telemetry scenario OC-HQ-REC-001.</p>
+        <div id="feedList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-ops" aria-label="Ops">
+      <div class="scroll">
+        <div class="sect">Ops — fleet operations</div>
+        <p class="empty">Recorded panel — not part of this local view.<br><br>
+        In the full Wardroom3 interface, Ops holds fleet operations: ships, warp, dispatch and audit.
+        This solar map does not reproduce it, and nothing here is faked to look like it does.<br><br>
+        What this page does record: scenario OC-HQ-REC-001 at Command HQ (ticks 1042–1055) — see the Feed tab.</p>
+      </div>
+    </section>
+
+    <section class="view" id="v-suite" aria-label="Suite">
+      <div class="scroll">
+        <div class="sect">Suite — expansion tabs</div>
+        <p class="empty">Recorded panel — not part of this local view.<br><br>
+        In the full Wardroom3 interface, the Suite holds the expansion tabs: roster, feed, chat, vault,
+        finance, ops, map, dashboard, committee, approve, CREATE and archive.
+        This solar map does not reproduce them, and nothing here is faked to look like it does.</p>
+      </div>
+    </section>
+  </main>
+
+  <section id="card" class="panel" hidden aria-label="Planet card"></section>
+
+  <div id="filterPanel" class="panel" hidden role="dialog" aria-label="Tracking filter — the one filter window">
+    <h2>🔍 Tracking Filter</h2>
+    <input type="search" id="filterSearch" placeholder="Search planets or agents…" aria-label="Search planets or agents by name">
+    <div class="chips" id="filterChips"></div>
+    <p id="filterCount"></p>
+    <div class="closeRow"><button class="bigbtn" id="filterClose">Close filter</button></div>
+  </div>
+
+  <div id="addSheet" class="panel" hidden role="dialog" aria-label="Add a note or task">
+    <h2 id="addTitle">Add</h2>
+    <textarea id="addText" aria-label="Note or task text" placeholder="Write it here…"></textarea>
+    <div class="rowBtns">
+      <button class="bigbtn" id="addNoteBtn">Add note</button>
+      <button class="bigbtn" id="addTaskBtn">Add task</button>
+      <button class="bigbtn" id="addCancel">Cancel</button>
+    </div>
+    <p class="statusLine" style="margin-top:8px;">Saved on this page only (local). It appears on the planet's card.</p>
+  </div>
+
+  <footer>
+    Orbital Command — Solar System map. Recorded data only · no live connection.
+    Planet motion is presentation, not proof. Forge World art is unassigned — pairing open.
+  </footer>
+
+  <nav id="tabbar" aria-label="Bottom tab bar">
+    <button id="tab-map" class="on" aria-label="Map. The star map of all seventeen planets."><span class="ic">🪐</span>MAP</button>
+    <button id="tab-agents" aria-label="Agents. The roster of every agent."><span class="ic">🤖</span>AGENTS</button>
+    <button id="tab-chat" aria-label="Chat. Talk to the selected agent."><span class="ic">💬</span>CHAT</button>
+    <button id="tab-feed" aria-label="Feed. The latest events across the universe."><span class="ic">📡</span>FEED</button>
+    <button id="tab-ops" aria-label="Ops. Fleet operations — ships, warp, dispatch, audit."><span class="ic">⚙️</span>OPS</button>
+    <button id="tab-suite" aria-label="Suite. The expansion tabs."><span class="ic">🧩</span>SUITE</button>
+  </nav>
+
+<script>
+"use strict";
+/* ============ RECORDED DATA — grounded in the Dec 15, 2026 planet-production
+   index and the Dec 13, 2026 planet reference manifest. Nothing here is live. ============ */
+var CATS = [
+  ["planets","Planets"],["agents","Agents"],["workers","Workers"],["natives","Natives"],
+  ["ships","Ships"],["blocked","Blocked Work"],["trade","Trade"],["hearts","Hearts"],
+  ["stations","Stations/Ports"],["traveling","Traveling"]
+];
+/* signals = the recorded things each planet is documented to have/do (manifest + index).
+   spots: per-planet counts are NOT invented — they live in the registry (see HQ card). */
+var PLANETS = [
+ {id:"command", name:"Command HQ", ring:0, size:30, img:"hq-orbit.webp",
+  func:"Coordination heart: Line #1 floor, Master Archive, Capability Dock, ship berth and the living Baby AI core.",
+  products:[["Handoff Cards: One Line, One Owner, One Next Step","enabled · maker QUILL · checker SEAL-1"],
+            ["Standup and Decision Log","enabled · maker ATLAS · checker SEAL-1"]],
+  makers:"QUILL ATLAS SEAL-1 BRAM INDEXER-2 PACKER-1 LOADER-2 COURIER-1 KEEPER-1 ROUTE-1 TOVA ECHO WATCHER-3",
+  signals:["agents","workers","natives","ships","blocked","trade","hearts","stations","traveling"],
+  status:"Recorded: audit capped 79/100; nothing buyer-ready. Telemetry scenario OC-HQ-REC-001 runs here (see Feed)."},
+ {id:"social", name:"Social Media Hub", ring:1, size:14.5, img:"social.webp",
+  func:"Signal civilization: message orchards, relay spires, listening dishes and a living signal heart.",
+  products:[["AEO Storefront Skeleton (Blank)","template ready · maker AEO-1 · checker SEAL-1"],
+            ["30-Day Content Calendar (Blank)","enabled · maker VANTA · checker STAGE-1"]],
+  makers:"AEO-1 VANTA SEAL-1 STAGE-1",
+  signals:["agents","natives","trade","hearts","traveling"],
+  status:"Recorded: one blank template, one enabled tool; nothing buyer-ready."},
+ {id:"ebook", name:"E-Book Nexus", ring:1, size:14.5, img:"ebook.webp",
+  func:"Living publishing city: book-stack districts, ink canal, chapter workshops and a central catalogue core.",
+  products:[["Short Guide Workbook (Blank)","enabled · maker QUILL · checker SEAL-1"],
+            ["Manuscript Readiness Checklist","enabled · maker SCRIBE-1 · checker SEAL-1"]],
+  makers:"QUILL SCRIBE-1 SEAL-1",
+  signals:["agents","natives","trade","hearts"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"rnd", name:"R&D Laboratory", ring:1, size:15.5, img:"rnd-orbit.webp",
+  func:"Research civilization: the Listening Loft, contained experiments and a living calculation core. NIXA, the Need Thinker, works here.",
+  products:[["Experiment Log","enabled · maker ORACLE-X · checker STAGE-1"],
+            ["Error Reproduction Form","enabled · maker FORGE-1 · checker STAGE-1"]],
+  makers:"ORACLE-X FORGE-1 STAGE-1 NIXA",
+  signals:["agents","workers","natives","hearts"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"pleasure", name:"Pleasure Planet", ring:1, size:15.5, img:"pleasure-orbit.webp",
+  func:"Restoration civilization: sensory gardens, water channels, recovery chambers and a root-woven living Baby AI core.",
+  products:[["Recovery Day Planner","enabled · maker AURA · checker STAGE-1"],
+            ["Licensed Ambience Brief","template ready · goods disabled · maker BEAT-1 · checker SEAL-1"]],
+  makers:"AURA BEAT-1 SEAL-1 STAGE-1",
+  signals:["natives","hearts","trade"],
+  status:"Recorded: one enabled tool, one template with goods disabled; nothing buyer-ready."},
+ {id:"influencer", name:"AI Influencer World", ring:1, size:14.5, img:"influencer.webp",
+  func:"Studio city: physical sets, acoustic shells, camera equipment and a luminous production Baby AI.",
+  products:[["Short-Video Shot List","enabled · maker MUSE-9 · checker STAGE-1"],
+            ["Character Consistency Sheet","enabled · maker WEAVE-1 · checker MUSE-9"]],
+  makers:"MUSE-9 WEAVE-1 STAGE-1",
+  signals:["agents","workers","natives","hearts"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"market", name:"Consumer Market", ring:2, size:14.5, img:"market.webp",
+  func:"Market-industrial hall: inspection tables, radar dishes and a central calculation Baby AI. LEDGER keeps the market.",
+  products:[["Local Evidence Dossier (Blank Rows)","template ready · maker LEDGER · checker SEAL-1"],
+            ["Listing Readiness Checklist","enabled · maker PACK-1 · checker SEAL-1"]],
+  makers:"LEDGER PACK-1 SEAL-1",
+  signals:["agents","natives","trade","hearts","stations"],
+  status:"Recorded: one blank template, one enabled tool; nothing buyer-ready."},
+ {id:"m2m", name:"M2M Exchange", ring:2, size:14.5, img:"m2m.webp",
+  func:"Secure exchange: docking rings, cable bridges and a routing Baby AI.",
+  products:[["Intake Form and JSON Kit","enabled · maker CIPHER-X · checker STAGE-1"],
+            ["Helper Rules Template","enabled · maker CIPHER-X · checker GUARD-1"]],
+  makers:"CIPHER-X STAGE-1 GUARD-1 NOVA-7",
+  signals:["agents","natives","ships","stations","hearts","trade"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"veil", name:"The Veil", ring:2, size:14, img:"veil.webp",
+  func:"Veiled arches, listening towers and a cable-woven living Baby AI. Native Seers study contained artifacts.",
+  products:[["Original Symbol Cards (Blank Deck)","enabled · maker VANTA · checker SEAL-1"],
+            ["Story Prompt Deck (Blank)","enabled · maker MUSE-9 · checker SEAL-1"]],
+  makers:"VANTA MUSE-9 SEAL-1",
+  signals:["natives","hearts","agents"],
+  status:"Recorded: two enabled blank decks; nothing buyer-ready."},
+ {id:"farreach", name:"Far Reach", ring:2, size:14, img:"farreach.webp",
+  func:"Frontier fuel depot: ship berths, route masts and a living Baby AI. Native Wayfinders guide courier ships.",
+  products:[["Fictional Route Planner","enabled · maker NOVA-7 · checker STAGE-1"],
+            ["Journey Log","enabled · maker ROUTE-1 · checker STAGE-1"]],
+  makers:"NOVA-7 ROUTE-1 STAGE-1",
+  signals:["natives","ships","stations","traveling","hearts"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"hollow", name:"The Hollow", ring:2, size:14, img:"hollow.webp",
+  func:"Finite-deposit cavern: carved civic chambers, rails, a loading lift and a stone-embedded Baby AI.",
+  products:[["Fictional Depth Map Sheet","enabled · maker VANTA · checker SEAL-1"],
+            ["Fictional Expedition Checklist","enabled · maker SCRIBE-1 · checker STAGE-1"]],
+  makers:"VANTA SCRIBE-1 SEAL-1",
+  signals:["natives","workers","hearts","trade"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"assay", name:"The Assay", ring:2, size:14, img:"assay.webp",
+  func:"Laboratory-court: sample archives and a living Baby AI. Provenance, weighing, scanning and sealing.",
+  products:[["Provenance Passport","enabled · maker SEAL-1 · checker GUARD-1"],
+            ["Hash Ledger","enabled · maker SEAL-1 · checker GUARD-1"]],
+  makers:"SEAL-1 GUARD-1",
+  signals:["agents","natives","hearts","trade"],
+  status:"Recorded: two enabled tools; nothing buyer-ready."},
+ {id:"proving", name:"The Proving Ground", ring:3, size:13.5, img:null, noart:true,
+  func:"The testing ground: agent scenario test packs and human rehearsal reports.",
+  products:[["Agent Scenario Test Pack","enabled · maker STAGE-1 · checker SEAL-1"],
+            ["Human Rehearsal Report Form","enabled · maker STAGE-1 · checker SEAL-1"]],
+  makers:"STAGE-1 SEAL-1",
+  signals:["agents","workers"],
+  status:"Recorded: two enabled tools. No art yet — placeholder globe."},
+ {id:"almanac", name:"The Almanac", ring:3, size:13.5, img:null, noart:true,
+  func:"Forecast sealing and the weekly count.",
+  products:[["Sealed Forecast Log (Blank)","template ready · maker AUGER-1 · checker STAGE-1"],
+            ["Weekly Count Calendar","enabled · maker AUGER-1 · checker STAGE-1"]],
+  makers:"AUGER-1 STAGE-1",
+  signals:["agents"],
+  status:"Recorded: one blank template, one enabled tool. No art yet — placeholder globe."},
+ {id:"patternry", name:"The Patternry", ring:3, size:13.5, img:null, noart:true,
+  func:"Pattern measurement and packet checklists.",
+  products:[["Measurement Sheet (Template)","template ready · goods disabled · maker SEAM-1 · checker STAGE-1"],
+            ["Pattern Packet Checklist (Template)","template ready · goods disabled · maker SEAM-1 · checker STAGE-1"]],
+  makers:"SEAM-1 STAGE-1",
+  signals:["agents"],
+  status:"Recorded: two templates, goods disabled. No art yet — placeholder globe."},
+ {id:"printforge", name:"The Print Forge", ring:3, size:13.5, img:null, noart:true,
+  func:"Print packet checklists and test print logs.",
+  products:[["Print Packet Checklist (Template)","template ready · goods disabled · maker LAYER-1 · checker STAGE-1"],
+            ["Test Print Log (Template)","template ready · goods disabled · maker LAYER-1 · checker STAGE-1"]],
+  makers:"LAYER-1 STAGE-1",
+  signals:["agents","workers"],
+  status:"Recorded: two templates, goods disabled. No art yet — placeholder globe. (Forge World art pairing is OPEN — it may land here or on Far Reach.)"},
+ {id:"dropworld", name:"Dropworld", ring:3, size:13.5, img:null, noart:true, sealed:true,
+  func:"Sealed capsule custody. Contents sealed.",
+  products:[["Sealed Capsule Custody Log","enabled · maker SIFT · checker SEAL-1"],
+            ["Sealed Index Template","enabled · maker SIFT · checker STAGE-1"]],
+  makers:"SIFT SEAL-1 STAGE-1",
+  signals:[],
+  status:"SEALED — custody log and sealed index on record; contents stay sealed. No art — sealed globe."},
+ {id:"forge", name:"Forge World", ring:3, size:14.5, img:"forge-world.webp", unassigned:true,
+  func:"Unassigned orbit-view art (Dec 29, 2026, nine-keyword method). Not a planet — a world looking for its planet.",
+  products:[["Pairing","OPEN — Far Reach (climate match) vs The Print Forge (name/function match). The Architect's tap decides."]],
+  makers:"",
+  signals:["ships","stations"],
+  status:"Recorded as unassigned art. It rides the outer ring so it can be seen; it is not counted among the 17 planets."}
+];
+var RING_R = {1:19.5, 2:31, 3:41.5};       /* orbit radius, % of stage width */
+var RING_SPEED = {1:5.2, 2:3.3, 3:2.1};    /* degrees per second — presentation only */
+var UNIVERSE_SPOTS = "Universe record (Dec 15, 2026): 102 specialty agent/native seats across the planets, 5 open plainly. Per-planet seat counts live in the registry — they are not invented here.";
+var FEED = [
+ ["prod","Dec 15, 2026 — Planet production index recorded: 17 planets, two production tools each. Deterministic executors; audit capped 79/100; human rehearsal not done; rights unknown; nothing buyer-ready, no price, demand, or sale."],
+ ["art","Dec 13, 2026 — Planet reference art recorded for 12 of 17 planets. The Proving Ground, The Almanac, The Patternry, The Print Forge and Dropworld have no art yet."],
+ ["art","Dec 29, 2026 — Orbit-view art staged inside existing planets: Command HQ, Pleasure Planet, R&D Laboratory. Forge World pairing OPEN (Far Reach vs The Print Forge)."],
+ ["tele","Telemetry scenario OC-HQ-REC-001 — recorded replay at Command HQ (ticks 1042–1055):"],
+ ["tele","Tick 1042 — Replay started: recorded scenario OC-HQ-REC-001, Command HQ production run."],
+ ["tele","Tick 1043 — BRAM starts the AEO Kit packet on Line #1; INDEXER-2 opens the Master Archive."],
+ ["tele","Tick 1044 — PACKER-1 sealing at the Capability Dock; KEEPER-1 filing provenance in the Archive."],
+ ["tele","Tick 1045 — LOADER-2 loading cargo; ECHO relaying lessons; WATCHER-3 on gate watch."],
+ ["tele","Tick 1046 — SEAL-1 checking seals on Line #1; ROUTE-1 routing outbound packets."],
+ ["tele","Tick 1047 — COURIER-1 traveling to the ship berth with a sealed packet."],
+ ["tele","Tick 1048 — KEEPER-1 BLOCKED: missing piece (provenance seal). COURIER-1 loading aboard."],
+ ["tele","Tick 1049 — PACKER-1 blocked behind KEEPER-1; LOADER-2 error at the dock. Blocked ratio over 20% — planet glow goes crimson."],
+ ["tele","Tick 1050 — Missing piece retrieved. KEEPER-1 fitting the seal; the dock unblocks."],
+ ["tele","Tick 1051 — Handoff: BRAM → SEAL-1, AEO Kit packet (checked)."],
+ ["tele","Tick 1052 — Handoff: SEAL-1 → ROUTE-1, AEO Kit packet (seals verified)."],
+ ["tele","Tick 1053 — Handoff: ROUTE-1 → COURIER-1, AEO Kit packet (routed)."],
+ ["tele","Tick 1054 — Archive, dock and filing work complete: INDEXER-2, PACKER-1, LOADER-2, KEEPER-1 done."],
+ ["tele","Tick 1055 — Run complete. Every packet sealed, checked, routed and loaded. Health back to calm."]
+];
+var CHAT_SEED = [
+ {who:"BRAM", text:"Line #1 is warm, Architect. The AEO Kit packet moves hand to hand — I make it, SEAL-1 checks it. Maker never checker."},
+ {who:"ATLAS", text:"Heartbeat steady at the Core. Gate watch is set and the Archive is open."},
+ {who:"SEAL-1", text:"Seals verified on the last packet. Provenance filed. Nothing leaves this planet unchecked."},
+ {who:"TOVA", text:"The next run is planned around the dock schedule. Nothing moves without a record."},
+ {who:"BRAM", text:"This is the Thought Line — our Sparks talking. This thread is a recorded demo; when the live line opens, we answer for real."}
+];
+var DEMO_REPLY = "Demo reply — your words are saved on this page only. The live Thought Line is not connected.";
+</script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var state = { filter:null, query:"", selected:"command", motion:true, voice:true,
+              tab:"map", notes:{}, userChat:[] };
+var els = {};           /* planet node elements by id */
+var angles = {};        /* current orbit angle per planet id */
+var byId = {};
+var i, p;
+for (i = 0; i < PLANETS.length; i++) { byId[PLANETS[i].id] = PLANETS[i]; }
+
+/* planet glow colours — his Wardroom3 palette */
+var COLORS = { command:"#ffb020", social:"#00e5ff", ebook:"#b44fff", rnd:"#22e58c",
+  pleasure:"#ff5c8a", influencer:"#ff4fd8", market:"#ffd700", m2m:"#7a5cff",
+  veil:"#c9a7ff", farreach:"#ff8c42", hollow:"#9fd8ff", assay:"#f5c542",
+  proving:"#6ee7ff", almanac:"#ffe2b0", patternry:"#bfeeff", printforge:"#ffb3bc",
+  dropworld:"#54678c", forge:"#ffcf5c" };
+/* elliptical orbits (his cluster is squashed, not a clean circle) */
+var ELL = { 1:{rx:16.5, ry:10}, 2:{rx:28, ry:17}, 3:{rx:39, ry:23.5} };
+var DOT = { 0:24, 1:13, 2:12, 3:11 };
+
+function speak(text){
+  if (!state.voice) return;
+  try {
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      var u = new window.SpeechSynthesisUtterance(text);
+      window.speechSynthesis.speak(u);
+    }
+  } catch (e) { /* speech is a plus, never a blocker */ }
+}
+function el(tag, cls, text){
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+}
+/* ---------- the star map ---------- */
+var shipEl = null, shipAngle = 130;
+function drawStars(){
+  var cv = $("stars");
+  if (!cv || typeof cv.getContext !== "function") return;
+  var ctx = null;
+  try { ctx = cv.getContext("2d"); } catch (e) { return; }
+  if (!ctx) return;
+  var w = cv.clientWidth || 600, h = cv.clientHeight || 600;
+  cv.width = w; cv.height = h;
+  var seed = 42;
+  function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+  for (var j = 0; j < 150; j++) {
+    var x = rnd() * w, y = rnd() * h, r = rnd() * 1.3 + 0.3;
+    ctx.globalAlpha = 0.2 + rnd() * 0.6;
+    ctx.fillStyle = rnd() > 0.85 ? "#00e5ff" : "#cfe3ff";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function buildStage(){
+  var stage = $("stage");
+  var cv = document.createElement("canvas");
+  cv.id = "stars";
+  stage.appendChild(cv);
+  var r, g;
+  for (r = 1; r <= 3; r++) {
+    g = el("div", "orbitGuide");
+    g.style.width = (ELL[r].rx * 2) + "%";
+    g.style.height = (ELL[r].ry * 2) + "%";
+    g.style.left = "50%"; g.style.top = "50%";
+    stage.appendChild(g);
+  }
+  var perRingCount = {1:0, 2:0, 3:0}, perRingSeen = {1:0, 2:0, 3:0};
+  for (i = 0; i < PLANETS.length; i++) if (PLANETS[i].ring > 0) perRingCount[PLANETS[i].ring]++;
+  for (i = 0; i < PLANETS.length; i++) {
+    p = PLANETS[i];
+    var b = el("button", "node" + (p.ring === 0 ? " center" : "") + (p.sealed ? " sealed" : ""));
+    b.id = "pl-" + p.id;
+    b.setAttribute("aria-label", p.name + " — open planet card");
+    var dot = el("span", "dot");
+    var sz = DOT[p.ring] || 12;
+    dot.style.width = sz + "px"; dot.style.height = sz + "px";
+    var col = COLORS[p.id] || "#00e5ff";
+    if (p.sealed) {
+      dot.style.background = "transparent";
+      dot.style.border = "2px solid " + col;
+    } else if (p.unassigned) {
+      dot.style.background = "rgba(255,207,92,.3)";
+      dot.style.border = "2px dashed " + col;
+      dot.style.boxShadow = "0 0 10px " + col;
+    } else {
+      dot.style.background = col;
+      dot.style.boxShadow = "0 0 10px " + col + ", 0 0 22px " + col;
+    }
+    b.appendChild(dot);
+    b.appendChild(el("span", "lab", p.name + (p.unassigned ? " · pairing open" : "")));
+    (function(planet, node){
+      node.addEventListener("click", function(){ selectPlanet(planet.id, true); });
+    })(p, b);
+    stage.appendChild(b);
+    els[p.id] = b;
+    if (p.ring === 0) { angles[p.id] = -90; }
+    else {
+      var idx = perRingSeen[p.ring]++;
+      angles[p.id] = (360 / perRingCount[p.ring]) * idx + (p.ring * 23);
+    }
+  }
+  /* recorded ship marker — COURIER-1 on the middle ellipse */
+  shipEl = el("button", "marker");
+  shipEl.id = "ship-courier";
+  shipEl.setAttribute("aria-label", "Courier One — recorded ship. Hear about it.");
+  var sd = el("span", "mdot", "◆");
+  shipEl.appendChild(sd);
+  shipEl.appendChild(el("span", "mlab", "COURIER-1"));
+  shipEl.addEventListener("click", function(){
+    speak("Courier One. Recorded ship of scenario OC-HQ-REC-001. It carried the sealed AEO Kit packet to the ship berth at Command HQ.");
+  });
+  stage.appendChild(shipEl);
+  /* docked tag beside HQ */
+  var dock = el("button", "marker");
+  dock.id = "ship-docked";
+  dock.setAttribute("aria-label", "Docked — ships at the Command HQ berth, recorded.");
+  var dd = el("span", "mdot", "▲");
+  dd.style.color = "#ffb020";
+  dock.appendChild(dd);
+  dock.appendChild(el("span", "mlab", "DOCKED"));
+  dock.style.left = "57%"; dock.style.top = "42%";
+  dock.addEventListener("click", function(){
+    speak("Docked. Ships berth at Command HQ and Far Reach in the recorded data.");
+  });
+  stage.appendChild(dock);
+  drawStars();
+  placePlanets();
+}
+function ellipsePos(ring, deg){
+  var rad = deg * Math.PI / 180;
+  return { x: 50 + ELL[ring].rx * Math.cos(rad), y: 50 + ELL[ring].ry * Math.sin(rad) };
+}
+function placePlanets(){
+  for (var j = 0; j < PLANETS.length; j++) {
+    p = PLANETS[j];
+    var node = els[p.id]; if (!node) continue;
+    if (p.ring === 0) { node.style.left = "50%"; node.style.top = "50%"; continue; }
+    var pos = ellipsePos(p.ring, angles[p.id]);
+    node.style.left = pos.x + "%"; node.style.top = pos.y + "%";
+  }
+  if (shipEl) {
+    var sp = ellipsePos(2, shipAngle);
+    shipEl.style.left = sp.x + "%"; shipEl.style.top = sp.y + "%";
+  }
+}
+var lastT = null;
+function tick(t){
+  if (lastT === null) lastT = t;
+  var dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  if (state.motion) {
+    for (var j = 0; j < PLANETS.length; j++) {
+      p = PLANETS[j];
+      if (p.ring > 0) angles[p.id] = (angles[p.id] + RING_SPEED[p.ring] * (0.75 + (j % 5) * 0.12) * dt) % 360;
+    }
+    shipAngle = (shipAngle + 16 * dt) % 360;
+    placePlanets();
+  }
+  window.requestAnimationFrame(tick);
+}
+/* ---------- filter: ONE overlap window + his chip shortcuts ---------- */
+var chipEls = {};
+var SHORTCUTS = [ ["chipCiv","planets"], ["chipFleets","ships"], ["chipEdge","traveling"], ["chipTB","agents"] ];
+function catLabel(key){
+  for (var j = 0; j < CATS.length; j++) if (CATS[j][0] === key) return CATS[j][1];
+  return key;
+}
+function buildFilter(){
+  var wrap = $("filterChips");
+  var all = el("button", "chip", "All");
+  all.setAttribute("aria-pressed", "true");
+  all.addEventListener("click", function(){ setFilter(null); });
+  wrap.appendChild(all); chipEls.__all = all;
+  for (var j = 0; j < CATS.length; j++) {
+    (function(cat){
+      var c = el("button", "chip", cat[1]);
+      c.setAttribute("aria-pressed", "false");
+      c.setAttribute("aria-label", "Filter: " + cat[1]);
+      c.addEventListener("click", function(){ setFilter(state.filter === cat[0] ? null : cat[0]); });
+      wrap.appendChild(c); chipEls[cat[0]] = c;
+    })(CATS[j]);
+  }
+  $("filterSearch").addEventListener("input", function(){
+    state.query = $("filterSearch").value.toLowerCase().trim();
+    applyFilter();
+  });
+  for (var s = 0; s < SHORTCUTS.length; s++) {
+    (function(pair){
+      $(pair[0]).addEventListener("click", function(){
+        setFilter(state.filter === pair[1] ? null : pair[1]);
+      });
+    })(SHORTCUTS[s]);
+  }
+}
+function planetMatches(pl){
+  var f = state.filter;
+  var okF;
+  if (!f) okF = true;
+  else if (f === "planets") okF = !pl.unassigned;
+  else okF = pl.signals.indexOf(f) !== -1;
+  if (!okF) return false;
+  if (!state.query) return true;
+  var hay = (pl.name + " " + pl.func + " " + pl.makers + " " +
+    pl.products.map(function(x){ return x[0]; }).join(" ")).toLowerCase();
+  return hay.indexOf(state.query) !== -1;
+}
+function applyFilter(){
+  var shown = 0, total = 0;
+  for (var j = 0; j < PLANETS.length; j++) {
+    p = PLANETS[j];
+    if (!p.unassigned) total++;
+    var m = planetMatches(p);
+    if (m && !p.unassigned) shown++;
+    els[p.id].classList.toggle("dim", !m);
+    els[p.id].classList.toggle("hl", !!m && (!!state.filter || !!state.query));
+  }
+  for (var k in chipEls) {
+    if (k === "__all") chipEls[k].setAttribute("aria-pressed", state.filter ? "false" : "true");
+    else chipEls[k].setAttribute("aria-pressed", state.filter === k ? "true" : "false");
+  }
+  for (var s = 0; s < SHORTCUTS.length; s++)
+    $(SHORTCUTS[s][0]).setAttribute("aria-pressed", state.filter === SHORTCUTS[s][1] ? "true" : "false");
+  $("filterBtn").textContent = "🔍 FILTER · " +
+    (state.filter ? catLabel(state.filter) : (state.query ? "Search" : "All"));
+  $("filterCount").textContent = "Showing " + shown + " of " + total +
+    " planets · recorded data" + (state.filter || state.query ? " · filtered views are recorded, not live" : "");
+}
+function setFilter(f){ state.filter = f; applyFilter(); }
+/* ---------- panels (overlays) ---------- */
+function closeAllPanels(except){
+  var ids = ["card","filterPanel","addSheet"];
+  for (var j = 0; j < ids.length; j++) if (ids[j] !== except) $(ids[j]).hidden = true;
+  $("filterBtn").setAttribute("aria-pressed", except === "filterPanel" ? "true" : "false");
+}
+/* ---------- planet card — his bottom sheet, art inside ---------- */
+function dotKey(){
+  var wrap = el("div");
+  var dots = el("div", "dots");
+  for (var j = 0; j < 10; j++) dots.appendChild(el("span", "dotk" + (j < 7 ? " full" : "")));
+  wrap.appendChild(dots);
+  wrap.appendChild(el("div", "dotKey", "Dot key — schematic, not a count: filled = occupied seat · open ring = open seat."));
+  return wrap;
+}
+function openCard(id){
+  var pl = byId[id]; if (!pl) return;
+  state.selected = id;
+  for (var j = 0; j < PLANETS.length; j++)
+    els[PLANETS[j].id].classList.toggle("selected", PLANETS[j].id === id);
+  var card = $("card");
+  while (card.firstChild) card.removeChild(card.firstChild);
+  if (pl.img) {
+    var im = el("img", "cardImg"); im.src = pl.img; im.alt = pl.name + " — recorded planet art";
+    card.appendChild(im);
+  } else {
+    card.appendChild(el("div", "cardGlobe" + (pl.sealed ? " sealed" : ""), pl.sealed ? "🔒 SEALED" : "NO ART YET"));
+  }
+  var row1 = el("div", "row1");
+  row1.appendChild(el("span", "pname", pl.name + (pl.unassigned ? " — pairing open" : "")));
+  var pill = pl.sealed ? ["SEALED","st sealed"] : (pl.unassigned ? ["PAIRING OPEN","st queued"] : ["RECORDED","st"]);
+  row1.appendChild(el("span", pill[1], pill[0]));
+  card.appendChild(row1);
+  card.appendChild(el("p", "meta", pl.func));
+  card.appendChild(el("h3", null, "What it makes — recorded production"));
+  for (var a = 0; a < pl.products.length; a++) {
+    var pr = el("div", "prod");
+    pr.appendChild(el("b", null, pl.products[a][0]));
+    pr.appendChild(document.createElement("br"));
+    pr.appendChild(el("span", null, pl.products[a][1]));
+    card.appendChild(pr);
+  }
+  card.appendChild(el("h3", null, "Agent spots"));
+  card.appendChild(el("p", "statusLine",
+    id === "command" ? UNIVERSE_SPOTS : "Spots: recorded in registry. " + UNIVERSE_SPOTS));
+  card.appendChild(dotKey());
+  if (pl.signals.length) {
+    card.appendChild(el("h3", null, "Recorded signals (for the filter)"));
+    var sr = el("div", "sigRow");
+    for (var b = 0; b < pl.signals.length; b++)
+      sr.appendChild(el("span", "sig", catLabel(pl.signals[b])));
+    card.appendChild(sr);
+  }
+  card.appendChild(el("h3", null, "Status"));
+  card.appendChild(el("p", "statusLine", pl.status));
+  var notes = state.notes[id] || [];
+  if (notes.length) {
+    card.appendChild(el("h3", null, "Your local notes & tasks (this page only)"));
+    for (var d = 0; d < notes.length; d++)
+      card.appendChild(el("div", "noteItem", (notes[d].kind === "task" ? "☐ TASK — " : "✎ NOTE — ") + notes[d].text));
+  }
+  var row = el("div", "closeRow");
+  var hear = el("button", "bigbtn", "🔊 Hear it");
+  hear.addEventListener("click", function(){ speak(pl.name + ". " + pl.func); });
+  var add = el("button", "bigbtn", "＋ Add note/task");
+  add.addEventListener("click", function(){ openAdd(id); });
+  var close = el("button", "bigbtn primary", "Close");
+  close.addEventListener("click", function(){ closeAllPanels(null); });
+  row.appendChild(hear); row.appendChild(add); row.appendChild(close);
+  card.appendChild(row);
+  closeAllPanels("card");
+  card.hidden = false;
+}
+function selectPlanet(id, talk){
+  if (talk) speak(byId[id].name);
+  openCard(id);
+}
+/* ---------- tabs — his bottom navigation ---------- */
+var TAB_SPEAK = { map:"Map. The star map of all seventeen planets. Tap a planet or a ship to hear about it.",
+  agents:"Agents. The roster of every agent. Tap an agent to hear about them.",
+  chat:"Chat. Talk to the selected agent.",
+  feed:"Feed. The latest events across the universe.",
+  ops:"Ops. Fleet operations — ships, warp, dispatch, audit.",
+  suite:"Suite. The expansion tabs." };
+function setTab(name, silent){
+  state.tab = name;
+  var names = ["map","agents","chat","feed","ops","suite"];
+  for (var j = 0; j < names.length; j++) {
+    $("v-" + names[j]).classList.toggle("on", names[j] === name);
+    $("tab-" + names[j]).classList.toggle("on", names[j] === name);
+  }
+  document.body.classList.toggle("chat-open", name === "chat");
+  if (name !== "map") closeAllPanels(null);
+  if (name === "chat") $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  if (!silent) speak(TAB_SPEAK[name]);
+}
+/* ---------- agents roster — recorded names only ---------- */
+function buildAgents(){
+  var roster = {};
+  function credit(name, planetId, role){
+    if (!name) return;
+    if (!roster[name]) roster[name] = { planets:{}, maker:0, checker:0 };
+    roster[name].planets[planetId] = true;
+    if (role === "maker") roster[name].maker++;
+    if (role === "checker") roster[name].checker++;
+  }
+  for (var j = 0; j < PLANETS.length; j++) {
+    p = PLANETS[j];
+    var names = p.makers ? p.makers.split(" ") : [];
+    for (var a = 0; a < names.length; a++) if (names[a]) credit(names[a], p.id, null);
+    for (var b = 0; b < p.products.length; b++) {
+      var sub = p.products[b][1] || "";
+      var mm = /maker ([A-Z][A-Z0-9-]*)/.exec(sub);
+      var cc = /checker ([A-Z][A-Z0-9-]*)/.exec(sub);
+      if (mm) credit(mm[1], p.id, "maker");
+      if (cc) credit(cc[1], p.id, "checker");
+    }
+  }
+  var list = $("agentList");
+  var keys = Object.keys(roster).sort();
+  for (var k = 0; k < keys.length; k++) {
+    (function(name, info){
+      var homes = Object.keys(info.planets).map(function(pid){ return byId[pid].name; });
+      var first = Object.keys(info.planets)[0];
+      var card = el("button", "acard");
+      var r1 = el("div", "row1");
+      r1.appendChild(el("span", "aname", name));
+      r1.appendChild(el("span", "st", "RECORDED"));
+      card.appendChild(r1);
+      var bits = [];
+      if (info.maker) bits.push(info.maker + " maker credit" + (info.maker === 1 ? "" : "s"));
+      if (info.checker) bits.push(info.checker + " checker credit" + (info.checker === 1 ? "" : "s"));
+      card.appendChild(el("div", "meta",
+        "Home: " + homes.join(" · ") + (bits.length ? " — " + bits.join(" · ") : " — recorded crew")));
+      card.addEventListener("click", function(){
+        speak(name + ". Recorded on " + homes.join(" and ") + ".");
+        if (first) openCard(first);
+      });
+      list.appendChild(card);
+    })(keys[k], roster[keys[k]]);
+  }
+  return keys.length;
+}
+/* ---------- feed — his .ev rows ---------- */
+function buildFeed(){
+  var list = $("feedList");
+  var cls = { tele:"t-tele", prod:"t-prod", art:"t-art" };
+  for (var j = 0; j < FEED.length; j++) {
+    var item = el("div", "ev " + (cls[FEED[j][0]] || ""));
+    item.appendChild(el("span", "ts", "RECORDED"));
+    item.appendChild(document.createTextNode(FEED[j][1]));
+    list.appendChild(item);
+  }
+}
+/* ---------- chat ---------- */
+function addMsg(who, text, cls){
+  var m = el("div", "msg" + (cls ? " " + cls : ""));
+  if (who) m.appendChild(el("div", "who", who));
+  m.appendChild(el("p", null, text));
+  $("chatLog").appendChild(m);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  return m;
+}
+function buildChat(){
+  for (var j = 0; j < CHAT_SEED.length; j++) addMsg(CHAT_SEED[j].who, CHAT_SEED[j].text, "");
+}
+function sendChat(){
+  var inp = $("chatInput");
+  var text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  addMsg("YOU", text, "you");
+  state.userChat.push(text);
+  addMsg("BRAM", DEMO_REPLY, "");
+}
+/* ---------- add sheet ---------- */
+function openAdd(id){
+  state.selected = id || state.selected || "command";
+  $("addTitle").textContent = "Add to " + byId[state.selected].name;
+  closeAllPanels("addSheet");
+  $("addSheet").hidden = false;
+}
+function saveAdd(kind){
+  var text = $("addText").value.trim();
+  if (!text) { closeAllPanels(null); return; }
+  var id = state.selected;
+  if (!state.notes[id]) state.notes[id] = [];
+  state.notes[id].push({kind:kind, text:text});
+  $("addText").value = "";
+  openCard(id);
+}
+/* ---------- counters — computed from the recorded data ---------- */
+function buildCounters(){
+  var planets = 0, tools = 0, withArt = 0;
+  for (var j = 0; j < PLANETS.length; j++) {
+    p = PLANETS[j];
+    if (p.unassigned) continue;
+    planets++;
+    tools += p.products.length;
+    if (p.img) withArt++;
+  }
+  $("counters").textContent = "✦ " + planets + " planets (" + withArt + " with art) · " +
+    tools + " recorded production tools · 🚀 scenario OC-HQ-REC-001";
+}
+/* ---------- wire up ---------- */
+function init(){
+  buildStage(); buildFilter(); buildFeed(); buildChat(); buildAgents(); buildCounters(); applyFilter();
+  if (!(typeof window !== "undefined" && window.speechSynthesis)) $("voiceNote").hidden = false;
+  $("voiceBtn").addEventListener("click", function(){
+    state.voice = !state.voice;
+    $("voiceBtn").textContent = state.voice ? "🔊 VOICE ON" : "🔇 VOICE OFF";
+    $("voiceBtn").classList.toggle("off", !state.voice);
+    $("voiceBtn").setAttribute("aria-pressed", state.voice ? "true" : "false");
+    if (state.voice) speak("Voice is on. Everything will speak when you tap it.");
+  });
+  $("motionBtn").addEventListener("click", function(){
+    state.motion = !state.motion;
+    $("motionBtn").setAttribute("aria-pressed", state.motion ? "true" : "false");
+    $("motionBtn").textContent = state.motion ? "⏸ MOTION" : "▶ MOTION";
+  });
+  if (typeof window !== "undefined" && window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    state.motion = false;
+    $("motionBtn").setAttribute("aria-pressed", "false");
+    $("motionBtn").textContent = "▶ MOTION";
+  }
+  $("mapStrip").addEventListener("click", function(){ speak(TAB_SPEAK.map); });
+  $("filterBtn").addEventListener("click", function(){
+    var open = !$("filterPanel").hidden;
+    closeAllPanels(open ? null : "filterPanel");
+    $("filterPanel").hidden = open;
+    if (!open) speak("Filter. The tracking filter — one window.");
+  });
+  $("filterClose").addEventListener("click", function(){ closeAllPanels(null); });
+  $("talkBtn").addEventListener("click", function(){ setTab("chat"); });
+  $("fab").addEventListener("click", function(){ openAdd(state.selected); });
+  var names = ["map","agents","chat","feed","ops","suite"];
+  for (var t = 0; t < names.length; t++) {
+    (function(nm){
+      $("tab-" + nm).addEventListener("click", function(){ setTab(nm); });
+    })(names[t]);
+  }
+  $("chatClose").addEventListener("click", function(){ setTab("map"); });
+  $("chatSend").addEventListener("click", sendChat);
+  $("chatInput").addEventListener("keydown", function(ev){ if (ev.key === "Enter") sendChat(); });
+  $("toolSpeak").addEventListener("click", function(){
+    var th = $("chatLog");
+    if (th.lastChild) speak(th.lastChild.textContent);
+  });
+  $("toolAdd").addEventListener("click", function(){ openAdd(state.selected); });
+  $("toolPic").addEventListener("click", function(){
+    addMsg(null, "📷 Picture — camera is not connected in this local demo. Nothing was captured.", "sys");
+  });
+  $("toolTrash").addEventListener("click", function(){
+    var th = $("chatLog");
+    while (th.firstChild) th.removeChild(th.firstChild);
+    state.userChat = [];
+    buildChat();
+    addMsg(null, "🗑 Your added lines were cleared from this page. The recorded thread stays.", "sys");
+  });
+  $("addNoteBtn").addEventListener("click", function(){ saveAdd("note"); });
+  $("addTaskBtn").addEventListener("click", function(){ saveAdd("task"); });
+  $("addCancel").addEventListener("click", function(){ closeAllPanels(null); });
+  window.requestAnimationFrame(tick);
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
+</script>
+</body>
+</html>
